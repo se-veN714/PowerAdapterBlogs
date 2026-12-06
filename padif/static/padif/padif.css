@@ -443,7 +443,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .worldline-node.is-head .worldline-node__square { width: 10px; height: 10px; left: -5px; top: -5px; }
 .worldline-node__label { position: absolute; left: 10px; top: -8px; max-width: 72px; padding: 0 3px; background: var(--bg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--mono); }
 .worldline-node.is-selected { color: var(--accent); }
-.worldline-origin { position: absolute; left: var(--lane-x); top: var(--node-y); width: 25%; transform: translateX(-50%); color: var(--soft); font-size: 11px; overflow-wrap: anywhere; }
+.worldline-origin { position: absolute; left: var(--lane-x); top: var(--node-y); width: 15%; transform: translateX(-50%); color: var(--soft); text-align: center; font-size: 11px; line-height: 14px; }
+.worldline-origin > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .worldline-inspector { margin-top: 18px; border-top: 1px solid var(--line2); padding-top: 12px; }
 .worldline-inspector h3 { margin: 0; color: var(--accent); font-size: 14px; }
 .worldline-inspector .rail-branch::before { display: none; }

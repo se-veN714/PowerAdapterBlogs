@@ -480,13 +480,17 @@ class WorldlineGraphTests(TestCase):
     def test_hidden_source_branch_is_named_instead_of_inventing_a_direct_main_fork(self):
         parent_version = commit_document_version(document_id=self.document.pk, branch_id=self.branch.pk, user=self.user,
             content="Parent", commit_message="Parent", version_kind="patch").version
-        child = create_branch(document_id=self.document.pk, user=self.user, name="child", fork_from_version_id=parent_version.pk)
-        for index in range(3):
-            create_branch(document_id=self.document.pk, user=self.user, name=f"new-{index}", fork_from_version_id=self.initial.pk)
-        response, graph = self.graph(child.name)
-        self.assertTrue(any("opening" in item["label"] for item in graph["origins"]))
-        self.assertContains(response, "源于 opening")
-        self.assertLessEqual(sum(not head["main"] for head in graph["heads"]), 3)
+        for name in ("child-1", "child-2", "child-3"):
+            child = create_branch(document_id=self.document.pk, user=self.user, name=name, fork_from_version_id=parent_version.pk)
+            commit_document_version(document_id=self.document.pk, branch_id=child.pk, user=self.user,
+                content=name, commit_message=name, version_kind="patch")
+        response, graph = self.graph("child-3")
+        self.assertEqual([origin["version"].pk for origin in graph["origins"]], [parent_version.pk] * 3)
+        self.assertEqual(len({origin["top"] for origin in graph["origins"]}), 1)
+        self.assertEqual(len({origin["left"] for origin in graph["origins"]}), 3)
+        self.assertContains(response, f'title="源于 opening · v{parent_version.semantic_version}"', count=3)
+        self.assertContains(response, "<span>opening</span>", count=3, html=True)
+        self.assertEqual(sum(not head["main"] for head in graph["heads"]), 3)
 
 
     def test_all_visible_branches_show_recent_iterations_without_shuffling_lanes(self):

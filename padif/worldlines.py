@@ -48,6 +48,7 @@ def build_worldlines(main, rows, cards, recent_versions):
         # An omitted parent branch is labelled explicitly; never invent a direct main fork.
         if source.branch_id not in lanes:
             origins.append({"left": x / 6.8, "top": source_y + 10,
+                            "version": source,
                             "label": f"源于 {source.branch.name} · v{source.semantic_version}"})
         corner_y = source_y - min(20, max(10, (source_y - head_y) / 2))
         paths.append({"d": f"M {source_x} {source_y} H {x - (12 if x > source_x else -12)} L {x} {corner_y} V {head_y}",

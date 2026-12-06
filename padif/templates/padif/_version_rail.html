@@ -14,7 +14,12 @@
     </a>
   {% endfor %}
   {% for node in worldlines.nodes %}<a id="version-{{ node.version.pk }}" data-worldline-version="{{ node.version.pk }}" data-worldline-owner="{{ node.version.branch_id }}" data-rail-navigation data-rail-focus="version-{{ node.version.pk }}" {% if node.version.pk == current_version.pk %}aria-current="true"{% endif %} class="worldline-node{% if node.version.pk == current_version.pk %} is-current{% endif %}{% if node.selected %} is-selected{% endif %}{% if node.main %} is-main{% endif %}{% if node.head %} is-head{% endif %}" style="--lane-x:{{ node.left }}%;--node-y:{{ node.top }}px" href="?branch={{ node.version.branch.name|urlencode }}&amp;version={{ node.version.pk }}#worldline-inspector" title="{{ node.version.branch.name }} · v{{ node.version.semantic_version }}{% if node.main or node.selected %} · {{ node.version.commit_message }}{% endif %}" aria-label="{{ node.version.branch.name }} 版本 {{ node.version.semantic_version }}{% if node.main or node.selected %}：{{ node.version.commit_message }}{% endif %}"><span class="worldline-node__square" aria-hidden="true"></span><span class="worldline-node__label">v{{ node.version.semantic_version }}</span></a>{% endfor %}
-  {% for origin in worldlines.origins %}<span class="worldline-origin" style="--lane-x:{{ origin.left }}%;--node-y:{{ origin.top }}px">{{ origin.label }}</span>{% endfor %}
+  {% for origin in worldlines.origins %}
+    <span class="worldline-origin" style="--lane-x:{{ origin.left }}%;--node-y:{{ origin.top }}px" title="{{ origin.label }}">
+      <span>{{ origin.version.branch.name }}</span>
+      <span>v{{ origin.version.semantic_version }}</span>
+    </span>
+  {% endfor %}
 </div>{% endlocalize %}
 <div class="worldline-direction"><span>最早 ↓</span><span>版本号按各分支独立递增</span></div>
 <section class="worldline-inspector" id="worldline-inspector" tabindex="-1" aria-label="当前世界线详情">

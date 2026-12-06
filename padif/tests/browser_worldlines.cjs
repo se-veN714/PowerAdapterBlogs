@@ -32,6 +32,10 @@ async function geometry(page) {
     const drawer = document.querySelector('[data-version-drawer]');
     const graph = document.querySelector('.worldline-graph');
     const graphBox = graph.getBoundingClientRect();
+    const measureLabels = selector => [...graph.querySelectorAll(selector)].map(label => {
+      const r = label.getBoundingClientRect();
+      return { name: label.title, left: r.left - graphBox.left, right: r.right - graphBox.right, top: r.top - graphBox.top, width: r.width, height: r.height };
+    });
     return { width: innerWidth, height: innerHeight,
       pageOverflow: document.documentElement.scrollWidth - innerWidth,
       drawerOverflow: drawer.scrollWidth - drawer.clientWidth, scrollY,
@@ -48,10 +52,8 @@ async function geometry(page) {
         branch: head.querySelector('strong').textContent,
         count: graph.querySelectorAll(`[data-worldline-owner="${head.dataset.worldlineBranch}"]`).length
       })),
-      heads: [...graph.querySelectorAll('.worldline-head')].map(head => {
-        const r = head.getBoundingClientRect();
-        return { name: head.querySelector('strong').textContent, left: r.left - graphBox.left, right: r.right - graphBox.right, top: r.top - graphBox.top, width: r.width, height: r.height };
-      }) };
+      heads: measureLabels('.worldline-head'),
+      origins: measureLabels('.worldline-origin') };
   });
 }
 
@@ -84,14 +86,15 @@ function assertGeometry(measurement, viewport) {
     assert.ok(measurement.drawer.left >= 0 && measurement.drawer.right <= viewport.width + 1, 'drawer fits viewport horizontally');
     assert.ok(measurement.drawer.top >= 0 && measurement.drawer.bottom <= viewport.height + 1, 'drawer fits viewport vertically');
     assert.ok(measurement.drawerOverflow <= 1, 'no drawer content clipping/overflow: ' + measurement.drawerOverflow);
-    for (const head of measurement.heads) assert.ok(head.left >= -1 && head.right <= 1 && head.top >= 0, 'worldline label fits graph: ' + JSON.stringify(head));
+    const labels = [...measurement.heads, ...measurement.origins];
+    for (const label of labels) assert.ok(label.left >= -1 && label.right <= 1 && label.top >= 0 && label.top + label.height <= measurement.graphHeight + 1, 'worldline label fits graph: ' + JSON.stringify(label));
     assert.ok(measurement.graphHeight <= 460, 'recent worldline graph stays compact');
     assert.ok(measurement.drawer.width <= 561, 'drawer stays within compact width');
-    for (let i = 0; i < measurement.heads.length; i++) for (let j = i + 1; j < measurement.heads.length; j++) {
-      const a = measurement.heads[i], b = measurement.heads[j];
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+      const a = labels[i], b = labels[j];
       const overlapX = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
       const overlapY = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
-      assert.ok(overlapX <= 1 || overlapY <= 1, 'branch head labels do not overlap');
+      assert.ok(overlapX <= 1 || overlapY <= 1, `worldline labels do not overlap: ${a.name} / ${b.name}`);
     }
     for (const item of measurement.branchIterations) {
       assert.ok(item.count <= 3, 'each branch shows at most three recent iterations');

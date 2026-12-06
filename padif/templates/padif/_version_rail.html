@@ -2,7 +2,7 @@
   <div><p class="panel-h">VERSION LOG</p><h2 id="worldline-title">版本世界线</h2></div>
   <div class="worldline-drawer__controls"><span class="rail-count">近期 {{ rail_visible_count }} / 全部 {{ rail_branch_total }}</span><button type="button" data-worldline-fullscreen-open aria-haspopup="dialog" aria-controls="padif-worldline-fullscreen" hidden>全屏查看</button><button type="button" data-drawer-close hidden aria-label="收起版本世界线">收起 →</button></div>
 </div>
-<div class="worldline-direction"><span>最新 ↑</span><span>独立推进 · 提交顺序</span></div>
+<div class="worldline-direction"><span>分支向上推进 ↑</span><span>同源同号对齐</span></div>
 {% include "padif/_worldline_graph.html" with graph=worldlines %}
 <div class="worldline-direction"><span>最早 ↓</span><span>版本号按各分支独立递增</span></div>
 <section class="worldline-inspector" id="worldline-inspector" tabindex="-1" aria-label="当前世界线详情">

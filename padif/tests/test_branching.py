@@ -449,6 +449,10 @@ class WorldlineGraphTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response, response.context["worldlines"]
 
+    def commit(self, branch, content, kind="patch"):
+        return commit_document_version(document_id=self.document.pk, branch_id=branch.pk, user=self.user,
+            content=content, commit_message=content, version_kind=kind).version
+
     def test_parallel_lanes_connect_real_fork_and_advance_upward(self):
         first = commit_document_version(document_id=self.document.pk, branch_id=self.branch.pk, user=self.user,
             content="First experiment", commit_message="First", version_kind="patch").version
@@ -490,11 +494,12 @@ class WorldlineGraphTests(TestCase):
         older = create_branch(document_id=self.document.pk, user=self.user, name="older", fork_from_version_id=self.initial.pk)
         archive_branch(document_id=self.document.pk, branch_id=older.pk, user=self.user)
         children = []
+        sibling_versions = [[], []]
         for name in ("child-1", "child-2", "child-3"):
             child = create_branch(document_id=self.document.pk, user=self.user, name=name, fork_from_version_id=source.pk)
             children.append(child)
-            commit_document_version(document_id=self.document.pk, branch_id=child.pk, user=self.user,
-                content=name, commit_message=name, version_kind="patch")
+            sibling_versions[0].append(self.commit(child, f"{name} first", "minor"))
+            sibling_versions[1].append(self.commit(child, f"{name} latest"))
         response, graph = self.graph("child-3")
         self.assertEqual([origin["version"].pk for origin in graph["origins"]], [source.pk])
         self.assertLess(graph["origins"][0]["top"], next(head["top"] for head in graph["heads"] if head["main"]))
@@ -505,6 +510,12 @@ class WorldlineGraphTests(TestCase):
         full = response.context["full_worldlines"]
         self.assertEqual(len(full["heads"]), 7)
         self.assertEqual(full["origins"], [])
+        for layout in (graph, full):
+            tops = {node["version"].pk: node["top"] for node in layout["nodes"]}
+            first, latest = ({tops[version.pk] for version in batch} for batch in sibling_versions)
+            self.assertEqual(len(first), 1)
+            self.assertEqual(len(latest), 1)
+            self.assertLess(min(latest), min(first))
         nodes = {node["version"].pk: node for node in full["nodes"]}
         paths = {path["branch_id"]: path for path in full["paths"] if "branch_id" in path}
         expected_forks = {child.pk: source.pk for child in children}
@@ -514,6 +525,43 @@ class WorldlineGraphTests(TestCase):
             self.assertEqual(path["source_id"], version_id)
             self.assertAlmostEqual(float(path["d"].split()[1]), nodes[version_id]["left"] * full["width"] / 100)
             self.assertEqual(float(path["d"].split()[2]), nodes[version_id]["top"])
+
+    def test_matching_versions_with_different_fork_sources_have_distinct_rows(self):
+        left = self.commit(self.branch, "First source")
+        other_parent = create_branch(document_id=self.document.pk, user=self.user,
+            name="other-parent", fork_from_version_id=self.initial.pk)
+        right = self.commit(other_parent, "Second source with the same version number")
+        self.assertEqual(left.semantic_version, right.semantic_version)
+        versions = []
+        for name, source in (("first", left), ("second", left), ("unrelated", right)):
+            branch = create_branch(document_id=self.document.pk, user=self.user, name=name, fork_from_version_id=source.pk)
+            versions.append(self.commit(branch, name))
+        self.assertEqual(len({version.semantic_version for version in versions}), 1)
+        response, graph = self.graph("main")
+        for layout in (graph, response.context["full_worldlines"]):
+            tops = {node["version"].pk: node["top"] for node in layout["nodes"]}
+            a, b, c = (tops[version.pk] for version in versions)
+            self.assertEqual(a, b)
+            self.assertNotEqual(a, c)
+
+    def test_late_sibling_alignment_keeps_descendant_above_its_fork(self):
+        early = self.commit(self.branch, "Early sibling")
+        nested = create_branch(document_id=self.document.pk, user=self.user,
+            name="nested", fork_from_version_id=early.pk)
+        descendant = self.commit(nested, "Nested work")
+        late_branch = create_branch(document_id=self.document.pk, user=self.user,
+            name="late", fork_from_version_id=self.initial.pk)
+        late = self.commit(late_branch, "Late sibling")
+        self.assertGreater(late.pk, descendant.pk)
+        self.assertEqual(late.semantic_version, early.semantic_version)
+        response, graph = self.graph("main")
+        for layout in (graph, response.context["full_worldlines"]):
+            tops = {node["version"].pk: node["top"] for node in layout["nodes"]}
+            self.assertEqual(tops[early.pk], tops[late.pk])
+            self.assertLess(tops[descendant.pk], tops[early.pk])
+            fork = next(path for path in layout["paths"] if path.get("branch_id") == nested.pk)
+            self.assertEqual(float(fork["d"].split()[2]), tops[early.pk])
+            self.assertEqual(float(fork["d"].split()[-1]), tops[descendant.pk])
 
 
     def test_all_visible_branches_show_recent_iterations_without_shuffling_lanes(self):

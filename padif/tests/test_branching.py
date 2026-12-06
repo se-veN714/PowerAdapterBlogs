@@ -293,7 +293,7 @@ class VersionRailTests(TestCase):
         self.assertEqual(response.context["rail_branch_total"], 5)
         self.assertContains(response, "全部分支 · 5")
 
-    def test_older_current_branch_is_pinned_and_only_it_expands(self):
+    def test_older_current_branch_stays_in_inspector_without_displacing_recent_branches(self):
         old = self.fork("old-selected")
         first = self.commit(old, "Only selected history is visible")
         self.commit(old, "Second selected revision")
@@ -302,14 +302,16 @@ class VersionRailTests(TestCase):
         response = self.client.get(self.url, {"branch": old.name})
         cards = self.cards(response)
         self.assertEqual(len(cards), 3)
-        self.assertEqual([card["branch"].pk for card in cards if card["selected"]], [old.pk])
+        self.assertFalse(any(card["selected"] for card in cards))
+        self.assertEqual({card["branch"].pk for card in cards}, {others[0].pk, others[2].pk, others[3].pk})
+        self.assertEqual(response.context["rail_selected_card"]["branch"], old)
         self.assertContains(response, 'data-expanded="true"', count=1)
         self.assertContains(response, 'data-worldline-branch=', count=3)
         self.assertContains(response, first.commit_message)
         self.assertNotContains(response, "Hidden unselected commit message")
         self.assertEqual(response.context["selected_branch"], old)
 
-    def test_recent_activity_uses_commits_and_ignores_archived_unless_selected(self):
+    def test_recent_activity_uses_commits_and_archived_branches_stay_in_full_view(self):
         old = self.fork("old")
         others = [self.fork(f"recent-{index}") for index in range(3)]
         self.commit(old)
@@ -322,7 +324,9 @@ class VersionRailTests(TestCase):
         response = self.client.get(self.url, {"branch": old.name})
         cards = self.cards(response)
         self.assertEqual(len(cards), 3)
-        self.assertIn(old.pk, {card["branch"].pk for card in cards})
+        self.assertNotIn(old.pk, {card["branch"].pk for card in cards})
+        self.assertEqual(response.context["rail_selected_card"]["branch"], old)
+        self.assertIn(old.pk, {head["branch"].pk for head in response.context["full_worldlines"]["heads"]})
         self.assertContains(response, "已归档 · 当前查看")
         self.assertNotContains(response, "审阅并采用此稿")
         self.assertTrue(all(item.pk != self.main.pk for item in others))
@@ -477,20 +481,39 @@ class WorldlineGraphTests(TestCase):
         _, main_graph = self.graph("main")
         self.assertTrue(next(head for head in main_graph["heads"] if head["main"])["selected"])
 
-    def test_hidden_source_branch_is_named_instead_of_inventing_a_direct_main_fork(self):
+    def test_siblings_share_hidden_fork_and_full_view_traces_all_ancestors(self):
         parent_version = commit_document_version(document_id=self.document.pk, branch_id=self.branch.pk, user=self.user,
             content="Parent", commit_message="Parent", version_kind="patch").version
+        source_branch = create_branch(document_id=self.document.pk, user=self.user, name="rebuild", fork_from_version_id=parent_version.pk)
+        source = commit_document_version(document_id=self.document.pk, branch_id=source_branch.pk, user=self.user,
+            content="Source", commit_message="Source", version_kind="patch").version
+        older = create_branch(document_id=self.document.pk, user=self.user, name="older", fork_from_version_id=self.initial.pk)
+        archive_branch(document_id=self.document.pk, branch_id=older.pk, user=self.user)
+        children = []
         for name in ("child-1", "child-2", "child-3"):
-            child = create_branch(document_id=self.document.pk, user=self.user, name=name, fork_from_version_id=parent_version.pk)
+            child = create_branch(document_id=self.document.pk, user=self.user, name=name, fork_from_version_id=source.pk)
+            children.append(child)
             commit_document_version(document_id=self.document.pk, branch_id=child.pk, user=self.user,
                 content=name, commit_message=name, version_kind="patch")
         response, graph = self.graph("child-3")
-        self.assertEqual([origin["version"].pk for origin in graph["origins"]], [parent_version.pk] * 3)
-        self.assertEqual(len({origin["top"] for origin in graph["origins"]}), 1)
-        self.assertEqual(len({origin["left"] for origin in graph["origins"]}), 3)
-        self.assertContains(response, f'title="源于 opening · v{parent_version.semantic_version}"', count=3)
-        self.assertContains(response, "<span>opening</span>", count=3, html=True)
-        self.assertEqual(sum(not head["main"] for head in graph["heads"]), 3)
+        self.assertEqual([origin["version"].pk for origin in graph["origins"]], [source.pk])
+        self.assertLess(graph["origins"][0]["top"], next(head["top"] for head in graph["heads"] if head["main"]))
+        child_paths = [path for path in graph["paths"] if path.get("source_id") == source.pk]
+        self.assertEqual({path["branch_id"] for path in child_paths}, {child.pk for child in children})
+        self.assertEqual(len({tuple(path["d"].split()[:3]) for path in child_paths}), 1)
+        self.assertContains(response, f'title="源于 rebuild · v{source.semantic_version}"', count=1)
+        full = response.context["full_worldlines"]
+        self.assertEqual(len(full["heads"]), 7)
+        self.assertEqual(full["origins"], [])
+        nodes = {node["version"].pk: node for node in full["nodes"]}
+        paths = {path["branch_id"]: path for path in full["paths"] if "branch_id" in path}
+        expected_forks = {child.pk: source.pk for child in children}
+        expected_forks.update({source_branch.pk: parent_version.pk, self.branch.pk: self.initial.pk, older.pk: self.initial.pk})
+        for branch_id, version_id in expected_forks.items():
+            path = paths[branch_id]
+            self.assertEqual(path["source_id"], version_id)
+            self.assertAlmostEqual(float(path["d"].split()[1]), nodes[version_id]["left"] * full["width"] / 100)
+            self.assertEqual(float(path["d"].split()[2]), nodes[version_id]["top"])
 
 
     def test_all_visible_branches_show_recent_iterations_without_shuffling_lanes(self):

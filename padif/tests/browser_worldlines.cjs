@@ -30,7 +30,7 @@ async function geometry(page) {
   return page.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
     const drawer = document.querySelector('[data-version-drawer]');
-    const graph = document.querySelector('.worldline-graph');
+    const graph = drawer.querySelector('.worldline-graph');
     const graphBox = graph.getBoundingClientRect();
     const measureLabels = selector => [...graph.querySelectorAll(selector)].map(label => {
       const r = label.getBoundingClientRect();
@@ -166,12 +166,31 @@ async function runViewport(browser, viewport) {
     assert.equal(await page.locator('[data-version-drawer]').isHidden(), true);
     assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('[data-drawer-handle]')), true);
     await page.locator('[data-drawer-handle]').click();
-    const opening = page.locator('.worldline-head[href="?branch=opening"]');
+    const opening = page.locator('[data-version-drawer] .worldline-head[href="?branch=opening"]');
     await opening.focus();
     await page.keyboard.press('Escape');
     await page.locator('[data-drawer-handle]').click();
     assert.equal(await opening.evaluate(el => el === document.activeElement), true, 'reopening restores branch-head focus');
     result.checks.push('reopen/Escape: remembered internal focus, no manuscript or file loss');
+
+    const fullscreen = page.locator('#padif-worldline-fullscreen');
+    const fullscreenTrigger = page.locator('[data-worldline-fullscreen-open]');
+    const fullscreenClose = fullscreen.locator('[data-worldline-fullscreen-close]');
+    const beforeFullscreen = page.url();
+    await fullscreenTrigger.click();
+    await fullscreen.waitFor({ state: 'visible' });
+    assert.equal(await fullscreenClose.evaluate(el => el === document.activeElement), true);
+    assert.ok(await fullscreen.locator('[data-full-worldline-branch]').count() >= 3);
+    await page.keyboard.press('Escape');
+    await fullscreen.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement.matches('[data-worldline-fullscreen-open]'));
+    await fullscreenTrigger.click();
+    await fullscreenClose.click();
+    await fullscreen.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement.matches('[data-worldline-fullscreen-open]'));
+    assert.equal(page.url(), beforeFullscreen);
+    await checkRetained(page, marker);
+    result.checks.push('fullscreen: opens all branches, closes by Escape and button, restores focus and preserves draft');
 
     const toggle = page.locator('[data-rail-toggle]');
     const oldUrl = page.url();
@@ -192,7 +211,7 @@ async function runViewport(browser, viewport) {
     await page.locator('.editor-panel > summary').click();
     if (viewport.width <= 1400) await page.locator('[data-drawer-handle]').click();
     await page.evaluate(() => window.scrollTo(0, Math.min(300, document.documentElement.scrollHeight - innerHeight)));
-    const ending = page.locator('.worldline-head[href="?branch=ending"]');
+    const ending = page.locator('[data-version-drawer] .worldline-head[href="?branch=ending"]');
     await ending.scrollIntoViewIfNeeded();
     const beforeSwitch = await page.evaluate(() => ({ scrollY, rail: document.querySelector('[data-version-drawer]').scrollTop }));
     const focusKey = await ending.getAttribute('data-rail-focus');

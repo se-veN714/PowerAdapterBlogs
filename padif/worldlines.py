@@ -1,12 +1,19 @@
 """Presentation-only worldline geometry; versions and ancestry remain unchanged."""
 
+from collections import defaultdict
 
-def build_worldlines(main, rows, cards, recent_versions):
-    lanes = {main.pk: 340}
+
+def build_worldlines(main, rows, cards, recent_versions, *, selected, full=False):
     # Selection changes emphasis, not lane placement, so switching does not shuffle the tree.
     ordered_cards = sorted(cards, key=lambda card: (card["branch"].last_activity, card["branch"].pk), reverse=True)
-    for card, x in zip(ordered_cards, (110, 230, 550)):
-        lanes[card["branch"].pk] = x
+    if full:
+        branches = [main, *sorted((card["branch"] for card in cards), key=lambda branch: branch.pk)]
+        width = len(branches) * 186
+        lanes = {branch.pk: 93 + index * 186
+                 for index, branch in enumerate(branches)}
+    else:
+        width = 680
+        lanes = {main.pk: 340, **{card["branch"].pk: x for card, x in zip(ordered_cards, (110, 230, 550))}}
 
     versions = {row["version"].pk: row["version"] for row in rows}
     for card in cards:
@@ -16,56 +23,75 @@ def build_worldlines(main, rows, cards, recent_versions):
         if branch.forked_from_id:
             versions[branch.forked_from_id] = branch.forked_from
     for version in recent_versions:
-        versions[version.pk] = version
+        if version.branch_id in lanes:
+            versions[version.pk] = version
+
+    hidden_sources = defaultdict(list)
+    for card in ordered_cards:
+        branch = card["branch"]
+        source = branch.forked_from
+        if source and source.branch_id not in lanes:
+            hidden_sources[source.pk].append(lanes[branch.pk])
 
     ordered_versions = sorted(versions.values(), key=lambda version: version.pk, reverse=True)
-    step = max(20, min(34, 300 / max(len(ordered_versions) - 1, 1)))
+    step = 58 if full else max(20, min(34, 300 / max(len(ordered_versions) - 1, 1)))
     y = {version.pk: round(94 + index * step, 2) for index, version in enumerate(ordered_versions)}
+    main_versions = [version for version in ordered_versions if version.branch_id == main.pk]
+    main_x = lanes[main.pk]
+    if main_versions:
+        main_head = main_versions[0]
+        crossing_rows = [y[source_id] for source_id, xs in hidden_sources.items()
+                         if min(xs) < main_x < max(xs) and source_id > main_head.pk]
+        if crossing_rows:
+            # Leave room for the main head below a shared connector that crosses its lane.
+            gap = max(0, max(crossing_rows) + 54 - y[main_head.pk])
+            y = {pk: round(top + gap, 2) if pk <= main_head.pk else top for pk, top in y.items()}
     height = round(max(260, (max(y.values()) if y else 180) + 42))
     paths, nodes, heads, origins = [], [], [], []
 
-    main_versions = [row["version"] for row in rows]
-    # Include actual fork sources on main, even when only an older anchor is shown.
-    main_versions = list({version.pk: version for version in main_versions + list(versions.values())
-                          if version.branch_id == main.pk}.values())
+    # Place each hidden fork on one of its child lanes. Siblings share the real
+    # source version and a single point, even when their parent has no lane here.
+    source_positions = {}
+    for source_id, positions in hidden_sources.items():
+        source = versions[source_id]
+        x = sorted(positions)[len(positions) // 2]
+        source_positions[source_id] = x
+        origins.append({"left": x * 100 / width, "top": y[source_id], "version": source,
+                        "label": f"源于 {source.branch.name} · v{source.semantic_version}"})
+
     if main_versions:
-        main_head = max(main_versions, key=lambda version: version.pk)
-        oldest = min(main_versions, key=lambda version: version.pk)
-        paths.append({"d": f"M 340 {y[oldest.pk]} V {y[main_head.pk]}", "kind": "main"})
-        heads.append({"branch": main, "version": main_head, "left": 50, "top": y[main_head.pk] - 52,
-                      "selected": not any(card["selected"] for card in cards), "main": True})
+        oldest = main_versions[-1]
+        paths.append({"d": f"M {main_x} {y[oldest.pk]} V {y[main_head.pk]}", "kind": "main"})
+        heads.append({"branch": main, "version": main_head, "left": main_x * 100 / width,
+                      "top": y[main_head.pk] - 52, "selected": selected.pk == main.pk, "main": True})
 
     for card in ordered_cards:
         branch = card["branch"]
         head = card["head"]
         source = branch.forked_from
         x = lanes[branch.pk]
-        if not source:
-            continue
-        source_x = lanes.get(source.branch_id, x)
-        source_y = y[source.pk]
-        head_y = y[head.pk] if head else source_y - 42
-        # An omitted parent branch is labelled explicitly; never invent a direct main fork.
-        if source.branch_id not in lanes:
-            origins.append({"left": x / 6.8, "top": source_y + 10,
-                            "version": source,
-                            "label": f"源于 {source.branch.name} · v{source.semantic_version}"})
-        corner_y = source_y - min(20, max(10, (source_y - head_y) / 2))
-        paths.append({"d": f"M {source_x} {source_y} H {x - (12 if x > source_x else -12)} L {x} {corner_y} V {head_y}",
-                      "kind": "selected" if card["selected"] else "branch"})
-        heads.append({"branch": branch, "version": head, "left": x / 6.8, "top": head_y - 52,
+        head_y = y[head.pk] if head else y[source.pk] - 42 if source else 94
+        if source:
+            source_x = lanes.get(source.branch_id, source_positions.get(source.pk))
+            source_y = y[source.pk]
+            start = f"M {source_x} {source_y}"
+            if source_x != x:
+                corner_y = source_y - min(20, (source_y - head_y) / 2)
+                start += f" H {x - (12 if x > source_x else -12)} L {x} {corner_y}"
+            paths.append({"d": f"{start} V {head_y}", "kind": "selected" if card["selected"] else "branch",
+                          "branch_id": branch.pk, "source_id": source.pk})
+        heads.append({"branch": branch, "version": head, "left": x * 100 / width, "top": head_y - 52,
                       "selected": card["selected"], "main": False})
-        card["graph_head_y"] = head_y
 
+    head_ids = {item["version"].pk for item in heads if item["version"]}
     for version in ordered_versions:
         if version.branch_id not in lanes:
             continue
         is_main = version.branch_id == main.pk
-        is_selected = any(card["selected"] and card["branch"].pk == version.branch_id for card in cards)
         # Every visible lane gets its actual recent iterations, while descriptions
         # remain expanded only in the selected branch inspector.
-        nodes.append({"version": version, "left": lanes[version.branch_id] / 6.8,
-                      "top": y[version.pk], "main": is_main, "selected": is_selected,
-                      "head": any(item["version"] and item["version"].pk == version.pk for item in heads)})
+        nodes.append({"version": version, "left": lanes[version.branch_id] * 100 / width,
+                      "top": y[version.pk], "main": is_main, "selected": selected.pk == version.branch_id,
+                      "head": version.pk in head_ids})
     paths.sort(key=lambda path: {"main": 0, "branch": 1, "selected": 2}[path["kind"]])
-    return {"height": height, "paths": paths, "nodes": nodes, "heads": heads, "origins": origins}
+    return {"height": height, "width": width, "paths": paths, "nodes": nodes, "heads": heads, "origins": origins}

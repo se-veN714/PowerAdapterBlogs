@@ -443,8 +443,19 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .worldline-node.is-head .worldline-node__square { width: 10px; height: 10px; left: -5px; top: -5px; }
 .worldline-node__label { position: absolute; left: 10px; top: -8px; max-width: 72px; padding: 0 3px; background: var(--bg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--mono); }
 .worldline-node.is-selected { color: var(--accent); }
-.worldline-origin { position: absolute; left: var(--lane-x); top: var(--node-y); width: 15%; transform: translateX(-50%); color: var(--soft); text-align: center; font-size: 11px; line-height: 14px; }
+.worldline-origin { position: absolute; z-index: 1; left: var(--lane-x); top: var(--node-y); width: 15%; padding-top: 10px; transform: translateX(-50%); color: var(--soft); text-align: center; text-decoration: none; font-size: 11px; line-height: 14px; }
+.worldline-origin::before { content: ""; position: absolute; top: -4px; left: calc(50% - 4px); width: 8px; height: 8px; border: 1px solid var(--soft); background: var(--bg2); }
 .worldline-origin > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.worldline-origin:hover, .worldline-origin:focus-visible { color: var(--accent); }
+.worldline-fullscreen { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: var(--text2); }
+.worldline-fullscreen:not([open]) { display: none; }
+body:has(.worldline-fullscreen[open]) { overflow: hidden; }
+.worldline-fullscreen .padif-preview-modal__head { flex-shrink: 0; }
+.worldline-fullscreen .worldline-direction { margin: 4px 0 0; }
+.worldline-fullscreen__scroll { flex: 1; min-height: 0; padding: 16px; overflow: auto; overscroll-behavior: contain; }
+.worldline-graph--full { width: var(--graph-width); min-width: 100%; margin: 0; }
+.worldline-graph--full .worldline-head { width: 160px; max-width: none; }
+.worldline-head.is-archived:not(.is-selected) { color: var(--soft); border-style: dashed; }
 .worldline-inspector { margin-top: 18px; border-top: 1px solid var(--line2); padding-top: 12px; }
 .worldline-inspector h3 { margin: 0; color: var(--accent); font-size: 14px; }
 .worldline-inspector .rail-branch::before { display: none; }

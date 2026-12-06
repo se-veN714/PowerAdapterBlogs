@@ -150,6 +150,7 @@ function setupDrawer(saved = null, storageDenied = false) {
   };
   const document = {
     activeElement: editor,
+    getElementById: () => null,
     querySelector: (selector) => selector === '[data-worldline-layout]' ? layout : null,
     querySelectorAll: () => [],
     addEventListener: (type, fn) => { if (type === 'DOMContentLoaded') fn(); },
@@ -157,6 +158,7 @@ function setupDrawer(saved = null, storageDenied = false) {
   };
   const window = {
     location: { pathname: '/padif/documents/1/' },
+    matchMedia: () => ({ matches: false }),
     requestAnimationFrame: (fn) => fn(),
     dispatchEvent: (event) => resized.push(event.type),
     sessionStorage: {

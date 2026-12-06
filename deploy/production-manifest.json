@@ -1973,13 +1973,13 @@
     },
     {
       "path": "padif/static/padif/padif.css",
-      "size": 53931,
-      "sha256": "1255ec8877daff9f392ed4c360ce34ba926fcee1ae4c63977801f24407bd3ba6"
+      "size": 55000,
+      "sha256": "ea3146dcb051a93ed35ce30f9470c2c2fefb7f34eea8543fdb09fd3403464f27"
     },
     {
       "path": "padif/static/padif/padif.js",
-      "size": 8490,
-      "sha256": "966ecaa7e42ffe648f02731345d1791480eabf7f55dab0eda194367fa67444c5"
+      "size": 9129,
+      "sha256": "dad1d5c2129853165420e3b7827d9122c23eec6723a786d2e69dcd5915cfaf24"
     },
     {
       "path": "padif/templates/padif/_branch_adopt_form.html",
@@ -2008,13 +2008,18 @@
     },
     {
       "path": "padif/templates/padif/_version_rail.html",
-      "size": 6001,
-      "sha256": "690d6ecf437ce200daac7fdafe99477f7f0e49cfc957da84b4524b7b80d76fec"
+      "size": 2737,
+      "sha256": "9d41068109da4b0031f17de9e271e4f445d19ce3f0c34859c1f478f7f33a25b7"
+    },
+    {
+      "path": "padif/templates/padif/_worldline_graph.html",
+      "size": 3827,
+      "sha256": "f3012c8d48e4770bd12f1af1f08b0e7eee653b2506ba2616082e51a9f7b223b3"
     },
     {
       "path": "padif/templates/padif/base.html",
       "size": 1320,
-      "sha256": "96da4fed7059a18cdab8b053d5f168c34d119ebf2dccdf673f1db8bbd2e50db1"
+      "sha256": "a392e7aa5492dabcf2adc7eefd12af59249dc1bbd65000ba90232b2e4db69bec"
     },
     {
       "path": "padif/templates/padif/branch_action.html",
@@ -2043,8 +2048,8 @@
     },
     {
       "path": "padif/templates/padif/document_detail.html",
-      "size": 36059,
-      "sha256": "e14e545c6ef961235bba155863ad0fa9d9d73a500d472e2abc2791fb6982804e"
+      "size": 36840,
+      "sha256": "9ec3119473eb3540e9733d17809e01b8589fe414a560314cfec85bc24d2fdd2b"
     },
     {
       "path": "padif/templates/padif/sidebar.html",
@@ -2083,8 +2088,8 @@
     },
     {
       "path": "padif/tests/browser_worldlines.cjs",
-      "size": 15891,
-      "sha256": "318803eef9f5932b8fa32c624df566fca9ce8a66dcb7d29f6650427b5b576d9f"
+      "size": 17132,
+      "sha256": "ea2da09fea3cee138a0b5a0467cfe3f5109a137996c1b14d46bc683602701b57"
     },
     {
       "path": "padif/tests/test_access_and_workflow.py",
@@ -2123,8 +2128,8 @@
     },
     {
       "path": "padif/tests/test_branching.py",
-      "size": 32754,
-      "sha256": "2bc66f8ee6ebc93ab4320ef3021f9303038fd3f59bee070d2c215990c447b3a9"
+      "size": 34668,
+      "sha256": "02ae7df37425e1d633467bfd08fd8d3809ffb348ac198650e8c3def837be2475"
     },
     {
       "path": "padif/tests/test_cloud_drafts.py",
@@ -2158,8 +2163,8 @@
     },
     {
       "path": "padif/tests/test_rail_interactions.cjs",
-      "size": 9747,
-      "sha256": "b930b82d6db29758c0cb0cc0e229af08e71361a52560269d64dcc916b5be25e4"
+      "size": 9825,
+      "sha256": "8d34852376f5d342cc18a91c06148e49eca3f7788e049f4289e7e7862f509d6f"
     },
     {
       "path": "padif/urls.py",
@@ -2168,13 +2173,13 @@
     },
     {
       "path": "padif/views.py",
-      "size": 26210,
-      "sha256": "9cf9cc1faba408029308b0c45d58a4b5ea198e158135f21dc8d009f632615b52"
+      "size": 26029,
+      "sha256": "4749ac4b4e94f8ce5c2dda09bc32f86c208371b7264bcada5845ae6d41a68399"
     },
     {
       "path": "padif/worldlines.py",
-      "size": 4074,
-      "sha256": "9b6a862283e8029cedc5972f694c78c314ce29b9c367a6f3adaceb51c60c85d5"
+      "size": 5290,
+      "sha256": "3b20a0b68ccc0a17ad4100f5507ea860259bb510498704d126e43c7e62dcd122"
     },
     {
       "path": "requirements.txt",

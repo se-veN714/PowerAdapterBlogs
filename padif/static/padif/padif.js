@@ -147,9 +147,21 @@
 
   }
 
+  function initWorldlineFullscreen() {
+    var dialog = document.getElementById("padif-worldline-fullscreen");
+    var trigger = document.querySelector("[data-worldline-fullscreen-open]");
+    if (!dialog || !dialog.showModal || !trigger) return;
+    var close = dialog.querySelector("[data-worldline-fullscreen-close]");
+    trigger.hidden = false;
+    trigger.addEventListener("click", function () { dialog.showModal(); });
+    close.addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("close", function () { trigger.focus({ preventScroll: true }); });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initWorldlineDrawer();
     initVersionRail();
+    initWorldlineFullscreen();
     document.querySelectorAll("[data-padif-dropzone]").forEach(initDropzone);
     document.querySelectorAll(".message-stack .notice").forEach(function (notice) {
       window.setTimeout(function () {

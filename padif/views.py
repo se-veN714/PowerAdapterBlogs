@@ -112,18 +112,16 @@ def _branch_redirect(document, branch):
 
 def _version_rail_context(document, selected, *, full_history=False, viewed=None):
     main = resolve_branch(document)
-    branches = list(document.branches.filter(is_default=False).select_related("forked_from__branch").annotate(
+    branches = list(document.branches.filter(is_default=False).select_related("forked_from__branch").defer("forked_from__content").annotate(
         last_activity=Coalesce(Max("versions__created_at"), F("created_at")),
         latest_version_id=Max("versions__id"),
     ).order_by("-last_activity", "-pk"))
-    candidates = [item for item in branches if item.archived_at is None or item.pk == selected.pk]
-    visible = candidates[:3]
-    if not selected.is_default and selected.pk not in {item.pk for item in visible}:
-        visible = candidates[:2] + [next(item for item in branches if item.pk == selected.pk)]
-        visible.sort(key=lambda item: (item.last_activity, item.pk), reverse=True)
+    visible = [item for item in branches if item.archived_at is None][:3]
     heads = {item.pk: item for item in document.versions.filter(
-        pk__in=[item.latest_version_id for item in visible if item.latest_version_id]
-    ).select_related("created_by")}
+        pk__in=[item.latest_version_id for item in branches if item.latest_version_id]
+    ).select_related("branch").defer("content")}
+    all_cards = {item.pk: {"branch": item, "head": heads.get(item.latest_version_id),
+                           "selected": item.pk == selected.pk} for item in branches}
     # Read only ancestry metadata, not the manuscripts of every branch.
     ancestry = {pk: (branch_id, parent_id) for pk, branch_id, parent_id in
                 document.versions.values_list("pk", "branch_id", "parent_id")}
@@ -135,7 +133,7 @@ def _version_rail_context(document, selected, *, full_history=False, viewed=None
         while anchor in ancestry and ancestry[anchor][0] != main.pk and anchor not in visited:
             visited.add(anchor)
             anchor = ancestry[anchor][1]
-        card = {"branch": item, "head": heads.get(item.latest_version_id), "selected": item.pk == selected.pk}
+        card = all_cards[item.pk]
         if anchor in ancestry and ancestry[anchor][0] == main.pk:
             attached.setdefault(anchor, []).append(card)
         else:
@@ -153,13 +151,14 @@ def _version_rail_context(document, selected, *, full_history=False, viewed=None
         recent_versions.extend(item.versions.select_related("branch").defer("content").order_by("-id")[:3])
     if viewed and viewed.branch_id != main.pk:
         recent_versions.append(viewed)
-    selected_card = next((card for card in [item for group in attached.values() for item in group] + unattached if card["selected"]), None)
     cards = [item for group in attached.values() for item in group] + unattached
     return {
-        "worldlines": build_worldlines(main, rows, cards, recent_versions), "rail_selected_card": selected_card,
+        "worldlines": build_worldlines(main, rows, cards, recent_versions, selected=selected),
+        "full_worldlines": build_worldlines(main, rows, list(all_cards.values()), recent_versions, selected=selected, full=True),
+        "rail_selected_card": all_cards.get(selected.pk),
         "rail_main": main, "rail_rows": rows, "rail_unattached": unattached,
         "rail_visible_count": len(visible), "rail_branch_total": len(branches),
-        "rail_all_branches": branches, "rail_full_history": full_history,
+        "rail_full_history": full_history,
         "rail_has_older": not full_history and main.versions.count() > 5,
     }
 

@@ -1,0 +1,40 @@
+{% load l10n %}
+{% localize off %}
+<div class="worldline-graph{% if full %} worldline-graph--full{% endif %}" style="--graph-height: {{ graph.height }}px; --graph-width: {{ graph.width }}px" role="group" aria-label="{% if full %}全部分支与分叉关系{% else %}主线和最多三条近期分支{% endif %}">
+  <svg class="worldline-graph__paths" viewBox="0 0 {{ graph.width }} {{ graph.height }}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    {% for path in graph.paths %}
+      <path d="{{ path.d }}" class="worldline-path worldline-path--underlay"/>
+      <path d="{{ path.d }}" class="worldline-path worldline-path--{{ path.kind }}"{% if path.source_id %} data-worldline-child="{{ path.branch_id }}" data-worldline-source="{{ path.source_id }}"{% endif %}/>
+    {% endfor %}
+  </svg>
+  {% for item in graph.heads %}
+    <a class="worldline-head{% if item.selected %} is-selected{% endif %}{% if item.main %} is-main{% endif %}{% if item.branch.archived_at %} is-archived{% endif %}"
+      style="--lane-x:{{ item.left }}%;--node-y:{{ item.top }}px" href="?branch={{ item.branch.name|urlencode }}"
+      {% if not item.main %}{% if full %}data-full-worldline-branch{% else %}data-worldline-branch{% endif %}="{{ item.branch.pk }}"{% endif %}
+      {% if not full %}data-rail-navigation data-rail-focus="{% if item.main %}main{% else %}branch-{{ item.branch.pk }}-name{% endif %}"{% endif %}
+      {% if item.selected %}aria-current="page"{% endif %} title="{{ item.branch.name }}{% if item.main %} · 主线{% endif %}{% if item.branch.archived_at %} · 已归档{% endif %}">
+      <strong>{{ item.branch.name }}</strong><span>{% if item.version %}v{{ item.version.semantic_version }}{% else %}尚无提交{% endif %}{% if full and item.branch.archived_at %} · 已归档{% endif %}</span>
+    </a>
+  {% endfor %}
+  {% for node in graph.nodes %}
+    <a {% if full %}data-full-worldline-version="{{ node.version.pk }}"{% else %}id="version-{{ node.version.pk }}" data-worldline-version="{{ node.version.pk }}" data-rail-navigation data-rail-focus="version-{{ node.version.pk }}"{% endif %}
+      data-worldline-owner="{{ node.version.branch_id }}" {% if node.version.pk == current_version.pk %}aria-current="true"{% endif %}
+      class="worldline-node{% if node.version.pk == current_version.pk %} is-current{% endif %}{% if node.selected %} is-selected{% endif %}{% if node.main %} is-main{% endif %}{% if node.head %} is-head{% endif %}"
+      style="--lane-x:{{ node.left }}%;--node-y:{{ node.top }}px"
+      href="?branch={{ node.version.branch.name|urlencode }}&amp;version={{ node.version.pk }}#worldline-inspector"
+      title="{{ node.version.branch.name }} · v{{ node.version.semantic_version }}{% if not full %}{% if node.main or node.selected %} · {{ node.version.commit_message }}{% endif %}{% endif %}"
+      aria-label="{{ node.version.branch.name }} 版本 {{ node.version.semantic_version }}{% if not full %}{% if node.main or node.selected %}：{{ node.version.commit_message }}{% endif %}{% endif %}">
+      <span class="worldline-node__square" aria-hidden="true"></span><span class="worldline-node__label">v{{ node.version.semantic_version }}</span>
+    </a>
+  {% endfor %}
+  {% for origin in graph.origins %}
+    <a class="worldline-origin" style="--lane-x:{{ origin.left }}%;--node-y:{{ origin.top }}px"
+      data-worldline-origin="{{ origin.version.pk }}" data-rail-navigation data-rail-focus="origin-{{ origin.version.pk }}"
+      href="?branch={{ origin.version.branch.name|urlencode }}&amp;version={{ origin.version.pk }}#worldline-inspector"
+      title="{{ origin.label }}" aria-label="{{ origin.label }}">
+      <span>{{ origin.version.branch.name }}</span>
+      <span>v{{ origin.version.semantic_version }}</span>
+    </a>
+  {% endfor %}
+</div>
+{% endlocalize %}
